@@ -6,10 +6,12 @@
     <title>Feroxus & Lucas-TVS: The ROI Case</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- New: three.js library for a real 3D product visualization -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Chosen Palette: Calm Harmony (Warm Neutrals with Teal/Blue Accents) -->
+    <!-- Updated Palette: Slightly more vibrant, professional warm neutrals with deep teal accents -->
     <!-- Application Structure Plan: The application is now structured as a top-down, ROI-driven pitch. It starts with a bold statement on value, moves to the costs of inaction, presents solutions framed as direct financial benefits, quantifies the total impact with a key visualization, and concludes with a plan for a low-risk pilot. This structure is designed to quickly capture leadership's attention by focusing on business outcomes and minimizing technical jargon. Each section builds on the last, from problem to solution to measurable return. -->
     <!-- Visualization & Content Choices:
         - Hero Section: Goal is to immediately state the value proposition. A bold, text-based headline summarizes the ROI case.
@@ -22,8 +24,8 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f8f7f4;
-            color: #1a202c;
+            background-color: #fcfbf8;
+            color: #2d3748;
         }
         .chart-container {
             position: relative;
@@ -81,6 +83,12 @@
         .kpi-label {
             font-size: 1rem;
             color: #718096;
+        }
+        .dot {
+            transition: transform 0.3s ease;
+        }
+        input:checked + .block .dot {
+            transform: translateX(1.5rem);
         }
     </style>
 </head>
@@ -180,7 +188,11 @@
                                 <img src="https://placehold.co/600x400/e2e8f0/4a5568?text=Static+EV+Motor+Blueprint" alt="Static Blueprint" class="w-full h-full object-contain rounded-md">
                             </div>
                             <div id="view-after" class="w-full h-full hidden">
-                                <canvas id="product-canvas" class="w-full h-full"></canvas>
+                                <!-- Loading indicator -->
+                                <div id="canvas-loading" class="w-full h-full flex items-center justify-center text-gray-500">
+                                    <div class="animate-spin rounded-full h-8 w-8 border-4 border-t-4 border-gray-300 border-t-[#007a7a]"></div>
+                                </div>
+                                <canvas id="product-canvas" class="w-full h-full hidden"></canvas>
                             </div>
                         </div>
                     </div>
@@ -305,92 +317,112 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            // --- Mobile Menu Toggle ---
             const mobileMenuButton = document.getElementById('mobile-menu-button');
             const mobileMenu = document.getElementById('mobile-menu');
             mobileMenuButton.addEventListener('click', () => {
                 mobileMenu.classList.toggle('hidden');
             });
 
+            // --- 3D Product Visualization with three.js ---
             const toggle = document.getElementById('toggle');
             const viewBefore = document.getElementById('view-before');
             const viewAfter = document.getElementById('view-after');
             const toggleText = document.getElementById('toggle-text');
+            const canvas = document.getElementById('product-canvas');
+            const loadingIndicator = document.getElementById('canvas-loading');
+            let renderer, scene, camera, cube;
+            let animationFrameId;
 
+            // This function sets up the three.js scene and is called only once
+            function init3D() {
+                // Remove the loading indicator
+                loadingIndicator.classList.add('hidden');
+                canvas.classList.remove('hidden');
+
+                // Set up the scene, camera, and renderer
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(75, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true }); // Alpha true for transparent background
+                renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+
+                // Create a cube geometry and material
+                const geometry = new THREE.BoxGeometry(1, 1, 1);
+                // Use a standard material for better lighting
+                const material = new THREE.MeshStandardMaterial({
+                    color: 0x007a7a,
+                    roughness: 0.5,
+                    metalness: 0.8
+                });
+                cube = new THREE.Mesh(geometry, material);
+                scene.add(cube);
+
+                // Add some lighting to make the 3D object visible and give it depth
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+                scene.add(ambientLight);
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(5, 5, 5);
+                scene.add(directionalLight);
+
+                camera.position.z = 2;
+                
+                // Add window resize listener
+                window.addEventListener('resize', onWindowResize, false);
+                
+                animate(); // Start the animation loop
+            }
+
+            // Handles canvas resizing for responsiveness
+            function onWindowResize() {
+                if (!camera || !renderer) return;
+                camera.aspect = canvas.clientWidth / canvas.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            }
+
+            // The animation loop
+            function animate() {
+                animationFrameId = requestAnimationFrame(animate);
+                if (cube) {
+                    cube.rotation.x += 0.005;
+                    cube.rotation.y += 0.005;
+                }
+                renderer.render(scene, camera);
+            }
+            
+            // Function to stop the three.js animation
+            function stopAnimation() {
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+            }
+
+            // Toggle logic for the view
             toggle.addEventListener('change', function() {
                 viewBefore.classList.toggle('hidden');
                 viewAfter.classList.toggle('hidden');
                 if (this.checked) {
                     toggleText.textContent = "Now showing the efficient, ROI-driven approach with a faster sales cycle.";
+                    if (!renderer) {
+                        // Show loading indicator and then initialize 3D scene
+                        loadingIndicator.classList.remove('hidden');
+                        setTimeout(init3D, 500); // Simulate a small loading delay
+                    } else {
+                        animate(); // Resume animation if already initialized
+                    }
                 } else {
                     toggleText.textContent = "Currently showing the costly, traditional sales approach. Toggle to see the Feroxus difference.";
+                    stopAnimation();
                 }
             });
 
-            let productAnimation;
-            const canvas = document.getElementById('product-canvas');
-            if (canvas) {
-                const ctx = canvas.getContext('2d');
-                let angle = 0;
-                let resizeTimeout;
-
-                function resizeCanvas() {
-                    if (resizeTimeout) clearTimeout(resizeTimeout);
-                    resizeTimeout = setTimeout(() => {
-                        const container = canvas.parentElement;
-                        canvas.width = container.clientWidth;
-                        canvas.height = container.clientHeight;
-                        drawCube();
-                    }, 250);
-                }
-
-                function drawCube() {
-                    const cubeSize = Math.min(canvas.width, canvas.height) * 0.4;
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.save();
-                    ctx.translate(canvas.width / 2, canvas.height / 2);
-                    ctx.rotate(angle);
-                    ctx.rotate(angle * 0.5);
-
-                    ctx.beginPath();
-                    ctx.rect(-cubeSize / 2, -cubeSize / 2, cubeSize, cubeSize);
-                    ctx.strokeStyle = '#007a7a';
-                    ctx.lineWidth = 4;
-                    ctx.stroke();
-
-                    ctx.beginPath();
-                    ctx.moveTo(-cubeSize / 2, -cubeSize / 2);
-                    ctx.lineTo(cubeSize / 4, cubeSize / 4);
-                    ctx.moveTo(cubeSize / 2, -cubeSize / 2);
-                    ctx.lineTo(-cubeSize / 4, cubeSize / 4);
-                    ctx.moveTo(cubeSize / 2, cubeSize / 2);
-                    ctx.lineTo(-cubeSize / 4, -cubeSize / 4);
-                    ctx.moveTo(-cubeSize / 2, cubeSize / 2);
-                    ctx.lineTo(cubeSize / 4, -cubeSize / 4);
-                    ctx.strokeStyle = '#004d4d';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-
-                    ctx.restore();
-                }
-                
-                function animate() {
-                    angle += 0.01;
-                    drawCube();
-                    productAnimation = requestAnimationFrame(animate);
-                }
-                
-                resizeCanvas();
-                window.addEventListener('resize', resizeCanvas);
-                animate();
-            }
-            
+            // --- Chart.js Initializations ---
             const chartOptions = {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: {
-                        display: false
-                    },
+                    legend: { display: false },
                     tooltip: {
                         enabled: true,
                         backgroundColor: '#1a202c',
@@ -401,26 +433,18 @@
                 scales: {
                     y: {
                         beginAtZero: true,
-                        grid: {
-                            color: '#e2e8f0'
-                        },
-                        ticks: {
-                            color: '#4a5568'
-                        }
+                        grid: { color: '#e2e8f0' },
+                        ticks: { color: '#4a5568' }
                     },
                     x: {
-                        grid: {
-                            display: false
-                        },
-                        ticks: {
-                            color: '#4a5568'
-                        }
+                        grid: { display: false },
+                        ticks: { color: '#4a5568' }
                     }
                 }
             };
 
             const donutChartOptions = {
-                 responsive: true,
+                responsive: true,
                 maintainAspectRatio: false,
                 cutout: '70%',
                 plugins: {
@@ -432,120 +456,107 @@
                     }
                 }
             };
-
-            const rdChartCtx = document.getElementById('rd-chart')?.getContext('2d');
-            if (rdChartCtx) {
-                new Chart(rdChartCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: ['Current R&D', 'Feroxus-Enhanced R&D'],
-                        datasets: [{
-                            label: 'Time-to-Market (Months)',
-                            data: [18, 9],
-                            backgroundColor: ['#cbd5e1', '#007a7a'],
-                            borderColor: ['#94a3b8', '#004d4d'],
-                            borderWidth: 1
-                        }]
-                    },
-                    options: chartOptions
-                });
-            }
-
-            const maintenanceChartCtx = document.getElementById('maintenance-chart')?.getContext('2d');
-            if (maintenanceChartCtx) {
-                new Chart(maintenanceChartCtx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Current Downtime', 'New Downtime'],
-                        datasets: [{
-                            data: [25, 75],
-                            backgroundColor: ['#f87171', '#e2e8f0'],
-                        }, {
-                            data: [5, 95],
-                            backgroundColor: ['#f87171', '#4ade80'],
-                        }]
-                    },
-                    options: donutChartOptions
-                });
-            }
             
-            const qualityChartCtx = document.getElementById('quality-chart')?.getContext('2d');
-            if (qualityChartCtx) {
-                new Chart(qualityChartCtx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Current Defect Rate', 'New Defect Rate'],
-                        datasets: [{
-                            data: [5, 95],
-                            backgroundColor: ['#f87171', '#e2e8f0'],
-                        }, {
-                            data: [1, 99],
-                            backgroundColor: ['#f87171', '#4ade80'],
-                        }]
-                    },
-                    options: donutChartOptions
-                });
-            }
-            
-            const trainingChartCtx = document.getElementById('training-chart')?.getContext('2d');
-            if (trainingChartCtx) {
-                new Chart(trainingChartCtx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: ['Current Error Rate', 'New Error Rate'],
-                        datasets: [{
-                            data: [15, 85],
-                            backgroundColor: ['#f87171', '#e2e8f0'],
-                        }, {
-                            data: [3, 97],
-                            backgroundColor: ['#f87171', '#4ade80'],
-                        }]
-                    },
-                    options: donutChartOptions
-                });
-            }
+            // Chart 1: R&D Chart
+            new Chart(document.getElementById('rd-chart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Current R&D', 'Feroxus-Enhanced R&D'],
+                    datasets: [{
+                        label: 'Time-to-Market (Months)',
+                        data: [18, 9],
+                        backgroundColor: ['#cbd5e1', '#007a7a'],
+                        borderColor: ['#94a3b8', '#004d4d'],
+                        borderWidth: 1
+                    }]
+                },
+                options: chartOptions
+            });
 
-            const impactChartCtx = document.getElementById('impact-chart')?.getContext('2d');
-            if (impactChartCtx) {
-                new Chart(impactChartCtx, {
-                    type: 'bar',
-                    data: {
-                        labels: ['Sales Cycle Reduction', 'R&D Cost Reduction', 'Downtime Reduction', 'Defect Rate Reduction'],
-                        datasets: [{
-                            label: 'Projected Improvement (%)',
-                            data: [30, 40, 75, 80],
-                            backgroundColor: [
-                                'rgba(0, 122, 122, 0.7)',
-                                'rgba(0, 102, 102, 0.7)',
-                                'rgba(0, 82, 82, 0.7)',
-                                'rgba(0, 61, 61, 0.7)'
-                            ],
-                            borderColor: [
-                                '#007a7a',
-                                '#006666',
-                                '#005252',
-                                '#003d3d'
-                            ],
-                            borderWidth: 1
-                        }]
-                    },
-                    options: {
-                        ...chartOptions,
-                        indexAxis: 'y',
-                        scales: {
-                            x: {
-                                beginAtZero: true,
-                                grid: { color: '#e2e8f0' },
-                                ticks: { color: '#4a5568', callback: function(value) { return value + '%' } }
-                            },
-                            y: {
-                                grid: { display: false },
-                                ticks: { color: '#4a5568' }
-                            }
+            // Chart 2: Maintenance Chart (Simplified donut)
+            new Chart(document.getElementById('maintenance-chart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Saved Time', 'Remaining Time'],
+                    datasets: [{
+                        data: [75, 25],
+                        backgroundColor: ['#007a7a', '#e2e8f0'],
+                        hoverBackgroundColor: ['#005c5c', '#cbd5e1'],
+                        borderWidth: 0
+                    }]
+                },
+                options: donutChartOptions
+            });
+
+            // Chart 3: Quality Chart (Simplified donut)
+            new Chart(document.getElementById('quality-chart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Reduced Defects', 'Remaining Defects'],
+                    datasets: [{
+                        data: [80, 20],
+                        backgroundColor: ['#007a7a', '#e2e8f0'],
+                        hoverBackgroundColor: ['#005c5c', '#cbd5e1'],
+                        borderWidth: 0
+                    }]
+                },
+                options: donutChartOptions
+            });
+            
+            // Chart 4: Training Chart (Simplified donut)
+            new Chart(document.getElementById('training-chart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Error Reduction', 'Base Error Rate'],
+                    datasets: [{
+                        data: [80, 20],
+                        backgroundColor: ['#007a7a', '#e2e8f0'],
+                        hoverBackgroundColor: ['#005c5c', '#cbd5e1'],
+                        borderWidth: 0
+                    }]
+                },
+                options: donutChartOptions
+            });
+
+            // Chart 5: Main Impact Chart
+            new Chart(document.getElementById('impact-chart').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Sales Cycle Reduction', 'R&D Cost Reduction', 'Downtime Reduction', 'Defect Rate Reduction'],
+                    datasets: [{
+                        label: 'Projected Improvement (%)',
+                        data: [30, 40, 75, 80],
+                        backgroundColor: [
+                            'rgba(0, 122, 122, 0.7)',
+                            'rgba(0, 102, 102, 0.7)',
+                            'rgba(0, 82, 82, 0.7)',
+                            'rgba(0, 61, 61, 0.7)'
+                        ],
+                        borderColor: [
+                            '#007a7a',
+                            '#006666',
+                            '#005252',
+                            '#003d3d'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    ...chartOptions,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: '#e2e8f0' },
+                            ticks: { color: '#4a5568', callback: function(value) { return value + '%' } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#4a5568' }
                         }
                     }
-                });
-            }
+                }
+            });
         });
     </script>
 </body>
